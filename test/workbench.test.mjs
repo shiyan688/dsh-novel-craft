@@ -182,7 +182,9 @@ function fakeLlm(reply, sink = []) {
 
 function makeCtx(config, extras = {}) {
   const routes = new Map()
+  const fetchRoutes = new Map()
   const webServer = { register: (row) => routes.set(row.path, row.handler) }
+  const connection = { fetch: { register: (row) => fetchRoutes.set(row.path, row) } }
   const scope = {
     get: () => config,
     update: async (patch) => {
@@ -191,7 +193,7 @@ function makeCtx(config, extras = {}) {
   }
   const ctx = {
     inject: (deps, callback) => {
-      callback({ settings: { register: () => scope }, webServer })
+      callback({ settings: { register: () => scope }, webServer, connection, effect: (setup) => setup() })
     },
     get: (name) => {
       if (name === 'webServer') return webServer
@@ -200,7 +202,7 @@ function makeCtx(config, extras = {}) {
       return undefined
     },
   }
-  return { ctx, routes }
+  return { ctx, routes, fetchRoutes }
 }
 
 /**
@@ -244,7 +246,7 @@ const config = {
   projectDir: '',
   targetChapterWords: 3000,
 }
-const { ctx, routes } = makeCtx(config, {
+const { ctx, routes, fetchRoutes } = makeCtx(config, {
   llm: fakeLlm(fakeReply, llmSink),
   agentDefaultModel: { currentSelection: () => ({ provider: 'mock', model: 'cheap-1' }) },
 })
@@ -575,6 +577,76 @@ head('首次试写与新场景偏好复用')
     emptyDraftReply = false
     Object.assign(config, previous)
     await trial.cleanup()
+  }
+}
+
+head('新版宿主接口：新作品从两份试写到下一章复用')
+{
+  const post = async (route, body) => {
+    const path = '/api/novel-craft/' + route
+    const entry = fetchRoutes.get(path)
+    if (!entry?.methods.includes('POST')) throw new Error('缺少工作台 POST 接口 ' + path)
+    const request = new Request('http://localhost' + path, {
+      method: 'POST', headers: { host: 'localhost', 'content-type': 'application/json' }, body: JSON.stringify(body),
+    })
+    const response = await entry.fetch(request)
+    const result = await response.json()
+    if (!response.ok) throw new Error(route + ': ' + JSON.stringify(result))
+    return result
+  }
+  const bookA = join(fx.root, '空白作品', '甲书')
+  const bookB = join(fx.root, '空白作品', '乙书')
+  const before = { projectDir: config.projectDir, candidateDir: config.candidateDir }
+  try {
+    await mkdir(bookA, { recursive: true })
+    config.projectDir = bookA
+    config.candidateDir = ''
+    const first = await post('newchapter', { action: 'directions', mode: 'quick', chapter: 1, setupText: '雨夜等信' })
+    ok('空白作品第一次得到两份试写方向', first.directions.length === 2)
+    const drafts = []
+    for (const [index, direction] of first.directions.entries()) {
+      drafts.push(await post('newchapter', { action: 'draft', mode: 'quick', chapter: 1, index, direction }))
+    }
+    config.candidateDir = dirname(drafts[0].path)
+    ok('两个试写文件分别落盘', drafts[0].path !== drafts[1].path && drafts.every((d) => existsSync(d.path)))
+    await post('marks', { file: drafts[0].file, index: 1, mark: 'good' })
+    await post('marks', { file: drafts[1].file, index: 1, mark: 'bad' })
+    const proposed = await post('distill', {})
+    const liked = proposed.items.find((item) => item.kind === 'good')
+    const declined = proposed.items.find((item) => item.kind === 'bad')
+    const adopted = await post('rules', { items: [liked], model: proposed.model })
+    ok('只采纳选中的一条提炼结果', adopted.added === 1 && !adopted.profile.includes(declined.text))
+    const adoptedPath = join(config.candidateDir, STATE_DIR_UNDER_TEST, '作者偏好档案.md')
+    config.candidateDir = ''
+    const reopened = await post('newchapter', { action: 'status', chapter: 2 })
+    ok('重开新作品后能找到默认候选目录里的档案', reopened.profilePath === adoptedPath, reopened.profilePath)
+
+    // 工作区还存有另一作品的轮次，且目录选择器仍指向那个池。
+    const foreignPool = join(bookA, 'runs', '乙书', '候选稿')
+    const foreignRule = '乙书开场只写远山的雪'
+    for (const dir of [foreignPool, bookB]) {
+      await mkdir(join(dir, STATE_DIR_UNDER_TEST), { recursive: true })
+      const path = join(dir, STATE_DIR_UNDER_TEST, '作者偏好档案.md')
+      await writeFile(path, '## 已验证偏好（作者喜欢什么）\n\n- ' + foreignRule + '\n')
+      await utimes(path, new Date('2035-01-01'), new Date('2035-01-01'))
+    }
+    config.candidateDir = foreignPool
+    const next = await post('newchapter', { action: 'status', chapter: 2 })
+    const requestCount = llmSink.length
+    const second = await post('newchapter', { action: 'directions', mode: 'quick', chapter: 2, setupText: '散场后找人' })
+    await post('newchapter', { action: 'draft', mode: 'quick', chapter: 2, direction: second.directions[0] })
+    const prompts = llmSink.slice(requestCount).map((call) => JSON.stringify(call.messages))
+    ok('候选目录仍指向别书时，换场景继续读取甲书的档案', next.profilePath === adoptedPath, next.profilePath)
+    ok('下一章方向和正文只用本书已采纳的规律', prompts.length === 2 && prompts.every((p) =>
+      p.includes(liked.text) && !p.includes(declined.text) && !p.includes(foreignRule)))
+
+    config.projectDir = bookB
+    config.candidateDir = dirname(drafts[0].path)
+    await post('newchapter', { action: 'directions', mode: 'quick', chapter: 1, setupText: '雪天会面' })
+    const otherPrompt = JSON.stringify(llmSink.at(-1).messages)
+    ok('切换作品后只使用乙书的规则', otherPrompt.includes(foreignRule) && !otherPrompt.includes(liked.text))
+  } finally {
+    Object.assign(config, before)
   }
 }
 

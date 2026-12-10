@@ -117,9 +117,7 @@ npm test
 `scripts/check-dsh-compat.mjs` 会真装一份指定版本的 dsh、用独立 `DSH_HOME` 起服务，
 断言宿主路由 200 + 客户端半区能下发。
 
-> **dsh ≥ 0.1.5 需要 Node 22**：用 Node 20 跑，`dsh web` 会**静默退出**（没有输出、端口也不监听），
-> 看起来像"插件不兼容"。脚本会自己找 Node 22（`DSH_NODE` → PATH 里的 `node22` → 当前进程），
-> 找不到就把启动失败判成"环境问题、跳过"而不是兼容性失败。
+> **DSH 0.2.2-rc.1 要求 Node 24.9 或更新版本。**用 `DSH_NODE` 指定 Node 可执行文件，或直接用 Node 24 运行脚本。新版 Web 和官方 Desktop 共用认证路由，旧版仍可走回环 HTTP。脚本验证 Web 宿主，Desktop 原生窗口需在受支持的系统上验证。
 
 ---
 
@@ -128,7 +126,7 @@ npm test
 1. 改代码 + `npm test` 全绿
 2. 升 `package.json` 的 `version`；更新两个 README 与能力描述
 3. `node scripts/build-preview.mjs` 重建界面快照
-4. `node scripts/check-dsh-compat.mjs`（用 Node 22）
+4. `node scripts/check-dsh-compat.mjs`（用 Node 24.9 或更新版本）
 5. `npm pack --dry-run` **先看包里有什么**（`lib/` 与 `skills/` 必须在，`docs/`、`test/`、`scripts/` 不该在）
 6. `npm publish` → `git tag -a vX.Y.Z` → push 分支与 tag → 建 GitHub Release
 7. 若已经投过聚合列表：**把列表里的条目描述本身也更新掉**（合并的是那一行），再补一条更新评论

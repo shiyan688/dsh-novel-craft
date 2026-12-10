@@ -10,7 +10,7 @@ This is prompt-based feedback, **not model training or fine-tuning**. Whether th
 
 ## Start with a small comparison
 
-> **Release status:** the published npm version is 0.3.0. Quick trial mode, the visible preference source, and improved cross-scene profile selection described below are unreleased source changes. Installing the current npm package does not include them. Use a source checkout containing these changes to try them.
+> [GitHub release v0.3.1](https://github.com/shiyan688/dsh-novel-craft/releases/tag/v0.3.1) includes the updated workbench and DSH host integration. Quick trials, the displayed preference source and cross-scene profile selection are available in this source change. The instructions below install it.
 
 1. Open the workbench, confirm the book directory, and choose Chapters → New chapter. Describe a concrete scene; a complete outline is optional.
 2. Keep **Quick trial** selected: compare two directions, each targeting about **500 Chinese characters**. Actual length and latency depend on the model.
@@ -21,24 +21,40 @@ Uncheck Quick trial to use the book's full chapter length and choose 2–16 dire
 
 ## Installation
 
-Requires **Node.js 22 or newer, DeepSeek Harness with a working model route, and a local book directory**. The plugin is MIT licensed and free; your model service may charge for calls. No API key or inference credits are included.
+Prepare a local book folder and configure a working model in DeepSeek Harness. The DSH Web CLI at 0.2.2-rc.1 requires Node.js 24.9 or later. Official Desktop bundles its runtime. The plugin is free and your model service may charge for calls.
 
-Published package:
+### DSH Web
+
+Install the npm package by name.
 
 ```bash
 dsh plugin --profile web add dsh-novel-craft
 ```
 
-Source installation:
+You can also download the plugin tarball from the [GitHub release](https://github.com/shiyan688/dsh-novel-craft/releases/latest). For v0.3.1, run the following in the download folder.
+
+```bash
+dsh plugin --profile web add "$PWD/dsh-novel-craft-0.3.1.tgz"
+```
+
+### Try quick trials from source
+
+These commands check out PR #2.
 
 ```bash
 git clone https://github.com/shiyan688/dsh-novel-craft.git
 cd dsh-novel-craft
-npm install
-dsh plugin --profile web add <absolute-path-to-checkout>
+git fetch origin pull/2/head
+git switch --detach FETCH_HEAD
+npm ci
+dsh plugin --profile web add "$PWD"
 ```
 
-Restart dsh after installing or updating. Source-only features require a branch that contains the changes. The workbench appears at the bottom of the sidebar.
+Restart dsh after installing or updating. The workbench appears at the bottom of the sidebar.
+
+### Official DSH Desktop
+
+Add `dsh-novel-craft` on the Plugins page, quit Desktop completely and reopen it. You can also start Desktop once, quit and run `dsh plugin --profile desktop add dsh-novel-craft` with the Desktop-installed CLI. Current Web and Desktop use the authenticated DSH API. Older hosts retain the loopback HTTP entry point. The compatibility script exercises Web. Native windows on Windows and macOS still need testing.
 
 To inspect the UI first, download [preview.html](./preview.html) and open it in a browser. It is a component-rendered interactive snapshot, not a hosted model demo.
 
@@ -73,7 +89,7 @@ Merging, chapter dashboards and local checks do not call a model. See [DEVELOPME
 
 **Who is it for?** Writers with a concrete Chinese fiction task who want to compare drafts and retain control over style decisions. The UI supports Chinese and English; the writing constraints focus on Chinese prose.
 
-**Is it a standalone app?** No. It requires dsh, Node.js and a working model. There is no hosted trial or bundled inference service.
+**Is it a standalone app?** It runs inside DSH Web or official Desktop and uses the model you configure.
 
 **Does it automatically finish a novel?** It generates directions, candidates and drafts. Selection, fact checking, transitions and final approval remain the writer's work. There are no guarantees of publication, platform acceptance or commercial results.
 
@@ -81,7 +97,7 @@ Merging, chapter dashboards and local checks do not call a model. See [DEVELOPME
 
 **Why is the next draft still wrong?** The inferred rule may be wrong, the model may not follow it, or it may only fit the original scene. Check the adopted rules and source, then test a different scene. Repeating the original task alone does not establish transfer.
 
-**What if no text is generated?** Check that the default dsh model works, or configure `distillProvider` / `distillModel`. Empty candidate replies return an error without overwriting an existing candidate. Use Node 22 or newer; some dsh versions exit silently on Node 20.
+**What if no text is generated?** Check that the default dsh model works, or configure `distillProvider` / `distillModel`. Empty candidate replies return an error without overwriting an existing candidate. For the Web CLI, check the Node requirement for your DSH release.
 
 **Do tests prove better prose?** No. Seven test files cover persistence, APIs, rendered components and workflows; model-dependent tests use a substitute. Compatibility smoke tests check host loading and routes. Real writing quality, cost and repeated use need writer evaluation.
 

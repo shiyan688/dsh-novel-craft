@@ -12,7 +12,7 @@
 
 ## 从一次短试写开始
 
-> **版本说明：** npm 已发布版本为 0.3.0。本文的“快速试写”、偏好来源显示与跨场景档案选择改进属于待发布源码；普通 npm 安装目前不会获得这些改动。希望试用这些功能，请用下方源码安装方式。
+> GitHub 发布版 [v0.3.1](https://github.com/shiyan688/dsh-novel-craft/releases/tag/v0.3.1) 提供工作台和新版 DSH 接口。快速试写、偏好来源显示和跨场景档案选择在本次源码改动中提供。可按下方步骤安装包含这些功能的源码。
 
 1. 打开「抽卡工作台」→「章节」，确认作品根目录，点「开新章」。没有大纲也可以先写一个明确场景。
 2. 保持「快速试写」勾选：选两个不同方向，每份候选目标约 **500 字**。实际篇幅与等待时间取决于模型。
@@ -25,29 +25,45 @@
 
 ## 安装
 
-需要 **Node.js 22 或更高版本、已配置可用模型的 DeepSeek Harness，以及本地作品目录**。插件免费，模型服务可能收费。插件没有附送 API Key 或推理额度。
+准备一个本地作品目录，并在 DeepSeek Harness 中配置可用的模型。DSH Web 命令行版 0.2.2-rc.1 需要 Node.js 24.9 或更新版本，官方 Desktop 自带运行时。插件免费，模型调用按你配置的服务计费。
 
-安装 npm 已发布版本：
+### DSH Web
+
+按包名安装 npm 版本。
 
 ```bash
 dsh plugin --profile web add dsh-novel-craft
 ```
 
-试用当前源码的待发布改动：
+也可以从 [GitHub Release](https://github.com/shiyan688/dsh-novel-craft/releases/latest) 下载安装包。以 v0.3.1 为例，在下载目录执行以下命令。
+
+```bash
+dsh plugin --profile web add "$PWD/dsh-novel-craft-0.3.1.tgz"
+```
+
+### 试用快速试写源码
+
+下面的命令会检出 PR #2 的代码。
 
 ```bash
 git clone https://github.com/shiyan688/dsh-novel-craft.git
 cd dsh-novel-craft
-npm install
+git fetch origin pull/2/head
+git switch --detach FETCH_HEAD
+npm ci
 ```
 
 然后用克隆目录的**绝对路径**安装：
 
 ```bash
-dsh plugin --profile web add <克隆目录绝对路径>
+dsh plugin --profile web add "$PWD"
 ```
 
-安装或更新后重启一次 dsh，再打开网页。侧栏底部出现「抽卡工作台」。源码功能只有在相应改动合入你克隆的分支后才可用。
+安装或更新后重启 dsh，再打开网页。侧栏底部会出现「抽卡工作台」。
+
+### 官方 DSH Desktop
+
+在「插件」页面添加 `dsh-novel-craft`，完全退出并重新打开 Desktop。也可以先启动一次 Desktop 并退出，然后用 Desktop 安装的 CLI 运行 `dsh plugin --profile desktop add dsh-novel-craft`。新版 Web 和 Desktop 使用宿主的认证接口，旧版保留回环 HTTP 入口。兼容脚本验证 Web，Windows 和 macOS 原生窗口仍待实测。
 
 只看界面可以下载并在浏览器中打开 [docs/preview.html](https://github.com/shiyan688/dsh-novel-craft/blob/main/docs/preview.html)：它是组件渲染的交互快照，不会调用模型，也不是在线试用服务。
 
@@ -84,7 +100,7 @@ dsh plugin --profile web add <克隆目录绝对路径>
 
 **适合谁？** 已有具体中文小说/网文任务，愿意读候选并做取舍的作者。第一次试写也可以用，但需要自己判断规则是否符合意图。
 
-**是独立应用吗？** 不是。需要 dsh、Node.js 和可用模型路由。若你不打算安装这些依赖，目前不适合直接使用。
+**是独立应用吗？** 插件运行在 DSH Web 或官方 Desktop 中，使用你配置的模型。
 
 **能自动写完一本书吗？** 能生成方向、候选和初稿；选段、事实核对、衔接与最终定稿仍由作者完成。不保证出版、平台审核或商业成绩。
 
@@ -92,7 +108,7 @@ dsh plugin --profile web add <克隆目录绝对路径>
 
 **有多份档案怎么办？** 待发布源码会在当前作品及对应轮次目录中，有界查找最近更新且有实际内容的档案；空骨架不遮住已有规则。不自动合并不同档案，界面显示选用来源，可在写作包核对具体内容。
 
-**模型没有输出/无法调用怎么办？** 先确认 dsh 默认模型能独立完成一次请求，或在插件设置中指定 `distillProvider` / `distillModel`。空候选不会覆盖已有稿件。Node 20 启动部分 dsh 版本可能静默退出，请用 Node 22 或更高版本。
+**模型没有输出/无法调用怎么办？** 先确认 dsh 默认模型能独立完成一次请求，或在插件设置中指定 `distillProvider` / `distillModel`。空候选不会覆盖已有稿件。使用 Web CLI 时请核对相应 DSH 版本的 Node 要求。
 
 **测试证明文风提升了吗？** 没有。现有 7 个测试文件覆盖数据保存、接口、组件渲染与工作流；模型部分使用替身。兼容冒烟检查宿主加载和路由。实际写作质量、成本和复用意愿需要真实作者验证。
 
