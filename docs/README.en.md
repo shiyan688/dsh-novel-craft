@@ -23,7 +23,7 @@ I didn't write those. I tapped them out. Each one has an 「🔍 Evidence」 but
 
 **The file holds rules and nothing else — not one quote.** That is what makes the method work at all: a round of raw text is thousands of characters, and two rounds fill the context. Rules are a few hundred bytes (mine is 714), so they ride along in every drafting call — and the model remembers *how to write*, not *what those sentences looked like*. The former transfers to a new chapter; the latter just gets copied. So it can keep going round after round, **getting closer to your taste each time**.
 
-> Reliability signals: **775 assertions across 7 test files**, each capability covered with real-data cases; three independent review passes before release; four high-severity findings reproduced before being fixed. See [Is it any good?](#is-it-any-good).
+> Reliability signals: **8 test files**, each capability covered with real-data cases; three independent review passes before release; four high-severity findings reproduced before being fixed. See [Is it any good?](#is-it-any-good).
 
 ---
 
@@ -43,7 +43,7 @@ I didn't write those. I tapped them out. Each one has an 「🔍 Evidence」 but
 - Anyone wanting a one-click "write my whole novel" button
 - Anyone wanting zero-effort full automation
 
-**Requirements.** Use DeepSeek Harness. DSH CLI 0.2.2-rc.1 requires Node 24.9 or newer. The official Desktop app bundles its runtime.
+**Requirements.** Use DeepSeek Harness. DSH CLI `0.3.0-rc.3` requires Node.js `^24.22.3 || >=26.13.1`. The official Desktop app bundles its runtime.
 
 ---
 
@@ -72,6 +72,13 @@ The short version: **judging is easy, articulating is hard.** Tapping takes a se
 
 ## Install
 
+**Check for updates is available starting with plugin 0.3.2.** If npm or GitHub Releases still offer an older version, run these commands from the source directory, then restart DSH Web.
+
+```bash
+npm pack --ignore-scripts
+dsh plugin --profile web add "$PWD/dsh-novel-craft-0.3.2.tgz"
+```
+
 ### DSH Web
 
 ```bash
@@ -95,6 +102,16 @@ Not ready to install? Open [`docs/preview.html`](./preview.html) in a browser �
 ---
 
 ## Using it
+
+### Check for updates
+
+Select **Check for updates** at the top right of the workbench. The dialog shows your installed plugin, running DSH and Node.js versions. It checks the new plugin against your host, and your installed plugin against a newer DSH release.
+
+- **Web tests passed** applies only to the exact Web versions tested. Desktop requires separate native testing.
+- **Meets the DSH requirement** means the release satisfies the declared range. Review the release notes for untested combinations.
+- **Mismatch or unknown compatibility** means you should hold off on upgrading. If offline, you can still see local versions and retry later.
+
+Only a manual check contacts npm and GitHub. It sends no drafts, paths, credentials or local versions and never installs anything. The plugin check compares npm `latest` with the latest non-prerelease on GitHub. DSH follows npm `latest`, which may be a release candidate.
 
 ### 1. Tap one round, it learns one round
 
@@ -180,7 +197,7 @@ Every section has a cap; the whole pack defaults to a 9,000-character budget. Wh
 
 ## Is it any good?
 
-**775 assertions across 7 test files**, each capability covered with real-data cases (no browser, no running dsh needed). The tests assert how an author actually uses it: the revision test requires "only the annotated paragraph changed, every other paragraph is byte-identical"; the new-chapter test requires "the previous manuscript is backed up before writing."
+**8 test files**, each capability covered with real-data cases (no browser, no running dsh needed). The tests assert how an author actually uses it: the revision test requires "only the annotated paragraph changed, every other paragraph is byte-identical"; the new-chapter test requires "the previous manuscript is backed up before writing."
 
 Before 0.2.0 I had three independent passes over the host half, the browser half, and the promise above. **Four high-severity findings were reproduced before being fixed**, and each reproduction became a regression test:
 
@@ -234,23 +251,22 @@ Entirely local, travelling with the book. Marks live in the book's own `.dsh-nov
 It won't write your prose; it won't "read your whole book with AI"; it makes no promise about platform review; it has no cover art, typesetting, publishing or scraping; and it won't decide your pacing.
 
 **How mature is it?**
-Open-sourced in September 2026, so still very new. Reliability signals: 775 assertions across 7 test files; three independent review passes before release; four high-severity findings reproduced before being fixed and turned into regression tests.
+Open-sourced in September 2026, so still very new. Reliability signals: 8 test files; three independent review passes before release; four high-severity findings reproduced before being fixed and turned into regression tests.
 
 ---
 
 ## Compatibility
 
-dsh is a set of independently versioned packages — in one public release the CLI can be `0.1.5-rc.2` while the client runtime is still `0.1.1-rc.2`. So this plugin pins nothing: peer dependencies are `*`, resolved from your profile at runtime.
+Web tests cover `0.2.2-rc.5`, `0.3.0-rc.2` and [`0.3.0-rc.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3). The legacy `0.1.2-rc.1` check passed with host dependencies as of December 7, 2026. A fresh install of that legacy release with newer dependencies failed during DSH's own `agent-presets` startup.
 
-DSH Web has been verified on `0.2.2-rc.1`. Current Web and official Desktop use the authenticated DSH API. Older hosts retain the loopback HTTP entry point.
+DSH uses `engines.dsh` for version requirements. The plugin checks the running profile, falling back to the actual CLI package for older launchers. Client and LLM packages have independent versions. Current Web and official Desktop use the authenticated DSH API. Older hosts retain the loopback HTTP endpoint.
 
 ```bash
-node scripts/check-dsh-compat.mjs next    # or latest / alpha / a specific version
+npm ci
+node scripts/check-dsh-compat.mjs latest --strict
 ```
 
-The smoke test starts a real DSH host with an isolated `DSH_HOME`. It checks authentication, candidate directory persistence, draft reads after reload, and client module delivery.
-
-> Use Node 24.9 or newer to test current DSH. Set `DSH_NODE` to select a Node executable.
+The smoke test installs the packed plugin in an isolated `DSH_HOME`. It checks authentication, directory persistence, draft reads, client delivery and version detection. Set `DSH_NODE` to select a Node executable for the host.
 
 Two traps for plugin authors: **a row's `apply` can run before services are mounted** (`ctx.get('webServer')` is `undefined` in a synchronous `apply`; this plugin uses `ctx.inject` plus a timeout), and **the client bundle URL changed** (newer dsh serves a combined script `/plugins/??a/client.js,b/client.js&rev=…`).
 
@@ -307,10 +323,11 @@ You tap good/bad → `marks.json` → 「Update evidence」 files the raw text i
 
 ### Host HTTP API (loopback only)
 
-Under `/novel-craft/api/`, serving `127.0.0.1` only; everything returns 503 when `enabled: false`. There are 23 routes; the main ones:
+Current hosts use `/api/novel-craft/`. Older hosts use `/novel-craft/api/`. Turning `enabled` off returns 503. The main endpoints are listed below.
 
 | Method | Path | Purpose |
 |---|---|---|
+| POST | `updates` | Use `status` for local versions or `check` for public release metadata in the `action` field. |
 | GET | `state` | candidates + marks + profile + evidence info + pending count + model route |
 | POST | `marks` / `evidence` / `distill` / `rules` / `profile` | the tapping loop's writes |
 | GET | `discover` | recommended folders (with draft counts, 5s cache) |
@@ -333,13 +350,13 @@ Under `/novel-craft/api/`, serving `127.0.0.1` only; everything returns 503 when
 ### Tests
 
 ```bash
-npm install
-npm test        # 7 files, 775 assertions
+npm ci
+npm test        # 8 test files
 ```
 
 Individual: `node test/workbench.test.mjs`, `node test/ledger.test.mjs`, `node test/plot.test.mjs`, `node test/pipeline.test.mjs`.
 
-No test depends on a machine-specific path: the book fixture is built in a temp directory by `test/fixtures.mjs`, all writes stay there, and everything is cleaned up. On a fresh clone without dependencies the render tests print "skipped" instead of a wall of red.
+No test depends on a machine-specific path: the book fixture is built in a temp directory by `test/fixtures.mjs`, all writes stay there, and everything is cleaned up. Run `npm ci` before testing a fresh clone.
 
 ### Layout
 
@@ -347,9 +364,9 @@ No test depends on a machine-specific path: the book fixture is built in a temp 
 dsh-novel-craft-plugin/
 ├── package.json         # dsh.bundle.patch + dsh.client.platform=web
 ├── cordis.patch.yml      # inserts the plugin row into the profile composition
-├── lib/index.js         # host half: settings + 23 loopback routes + model calls
+├── lib/index.js         # host half: settings + authenticated and loopback routes + model calls
 ├── lib/client.js        # browser half: the workbench (seven tabs, no JSX)
-├── lib/core/            # ten modules sharing only text.js
+├── lib/core/            # workbench modules
 │   ├── text.js          #   segmentation, safe IO, chapter parsing, write queue + atomic writes
 │   ├── workspace.js     #   book-root detection, chapter board, cast, round dirs
 │   ├── pack.js          #   writing pack + context budget
@@ -359,8 +376,9 @@ dsh-novel-craft-plugin/
 │   ├── pipeline.js      #   seven stages, artifact checks, gates, drafting prompts
 │   ├── provenance.js    #   rule → evidence
 │   ├── draft.js         #   new chapter: directions, candidates, merge, finalisation
+│   ├── updates.js       #   manual release and DSH compatibility checks
 │   └── llm.js           #   one-shot model calls (shared by all six call sites)
-├── test/                # 7 test files
+├── test/                # 8 test files
 ├── DEVELOPMENT.md       # read before changing code (not in the npm package)
 └── LICENSE, THIRD_PARTY_NOTICES.md
 ```

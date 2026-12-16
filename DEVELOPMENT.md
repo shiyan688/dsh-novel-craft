@@ -31,9 +31,9 @@
 ## 架构
 
 ```
-lib/index.js     宿主半区：settings 命名空间 + 23 条回环 HTTP 路由 + 模型调用编排
+lib/index.js     宿主半区：settings 命名空间 + 认证与回环 HTTP 路由 + 模型调用编排
 lib/client.js    浏览器半区：全屏浮层工作台（七个页签，无 JSX，全部 React.createElement）
-lib/core/*.js    十个模块，彼此只共享 text.js —— 所以每个都能单独拿假数据写单测
+lib/core/*.js    每个模块可独立测试，updates.js 只读取版本元数据
 ```
 
 `core/` 的依赖方向是单向的：`text.js` ← 其它所有。`workspace.js` 提供路径约定，
@@ -81,8 +81,8 @@ lib/core/*.js    十个模块，彼此只共享 text.js —— 所以每个都�
 ## 跑测试与验证
 
 ```bash
-npm install
-npm test                       # 7 个文件，775 条断言，全绿才放行
+npm ci
+npm test                       # 8 个测试文件，全绿才放行
 node test/workbench.test.mjs   # 单跑某个文件
 node scripts/build-preview.mjs # 重新生成 docs/preview.html（README 链接指向它）
 node scripts/check-dsh-compat.mjs [版本|npm 标签] [--keep]
@@ -92,6 +92,7 @@ node scripts/check-dsh-compat.mjs [版本|npm 标签] [--keep]
 |---|---|
 | `static-guard.test.mjs` | 静态守卫：Hook 顺序（不许出现在提前 `return` 之后）、i18n 中英词条对齐、无调试输出 |
 | `host-api.test.mjs` | 抽卡主线的宿主接口（标注闭环、推荐目录、三层产物、提炼链路，用假 LLM） |
+| `updates.test.mjs` | 运行版本、预发布排序、兼容范围、缺失元数据、断网与并发检查 |
 | `client-render.test.mjs` | 用真 react 把组件渲成 HTML，断言各面板分支 |
 | `workbench.test.mjs` | 0.2 的能力 + **发布前审查的回归**两节 + 面板按 props 渲染 |
 | `ledger` / `plot` / `pipeline`.test.mjs | 账目体检 / 情节诊断 / 阶段门禁的纯函数单测 |
@@ -101,10 +102,16 @@ node scripts/check-dsh-compat.mjs [版本|npm 标签] [--keep]
 
 ### 关于 dsh 版本兼容
 
-`scripts/check-dsh-compat.mjs` 会真装一份指定版本的 dsh、用独立 `DSH_HOME` 起服务，
-断言宿主路由 200 + 客户端半区能下发。
+DSH CLI 0.3.0-rc.3 要求 Node.js `^24.22.3 || >=26.13.1`。Web 冒烟测试会打包插件、在临时 profile 安装并启动指定版本的 DSH。`--strict` 把安装失败计为失败。`--browser` 用本机 Chrome 验证工作台按钮和键盘操作，`--check-updates` 查询真实发布源。模型消息用宿主的组装器处理模拟流，无需密钥。Desktop 原生窗口需另测。
 
-> **DSH 0.2.2-rc.1 要求 Node 24.9 或更新版本。**用 `DSH_NODE` 指定 Node 可执行文件，或直接用 Node 24 运行脚本。新版 Web 和官方 Desktop 共用认证路由，旧版仍可走回环 HTTP。脚本验证 Web 宿主，Desktop 原生窗口需在受支持的系统上验证。
+```bash
+node scripts/check-dsh-compat.mjs latest --strict --browser --check-updates
+node scripts/check-dsh-compat.mjs 0.1.2-rc.1 --strict --before=2026-12-07T15:28:23Z
+```
+
+仅旧版宿主使用上次成功周检的依赖日期，避免其内置 agent-presets 在新依赖下启动失败。检查当前宿主时请使用最新依赖。
+
+发布前把已经实测的 Web 版本列在 `package.json` 的 `dshWebTested`，同步更新兼容工作流的固定版本。只有确实需要更高宿主版本时才上调 `engines.dsh`。更新检查遵循宿主的版本判断，优先采用 `engines.dsh`，否则核对所有 DSH peer 的版本范围，包含预发布版。仅有通配符或缺少版本信息时显示待确认。
 
 ---
 
@@ -113,7 +120,7 @@ node scripts/check-dsh-compat.mjs [版本|npm 标签] [--keep]
 1. 改代码 + `npm test` 全绿
 2. 升 `package.json` 的 `version`；更新两个 README 与能力描述
 3. `node scripts/build-preview.mjs` 重建界面快照
-4. `node scripts/check-dsh-compat.mjs`（用 Node 22）
+4. 用上面的命令跑 Web 冒烟测试，核实新版的兼容范围和实测记录
 5. `npm pack --dry-run` **先看包里有什么**（`lib/` 与 `skills/` 必须在，`docs/`、`test/`、`scripts/` 不该在）
 6. `npm publish` → `git tag -a vX.Y.Z` → push 分支与 tag → 建 GitHub Release
 7. 若已经投过聚合列表：**把列表里的条目描述本身也更新掉**（合并的是那一行），再补一条更新评论

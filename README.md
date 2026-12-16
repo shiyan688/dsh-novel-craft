@@ -23,7 +23,7 @@
 
 **档案里只有规律，没有原文。**这是这个方法能成立的前提：原文一轮就几千字，带两轮上下文就满了，更别说一本书——**带不动的东西，谈不上"持续"**。规律是几百字节（我的是 714 字节），每一轮写稿都带得动；而且模型记住的是"怎么写"，不是"这几句长什么样"，前者能迁移到新章节，后者只会被抄。所以它能一轮轮跑下去，**越用越对味**。
 
-> 可靠性信号：**775 条断言 / 7 个测试文件**，每个能力都有真数据用例；发版前请三个独立视角复审，四个高危问题先复现再修。详见[「这东西靠谱吗」](#这东西靠谱吗)。
+> 可靠性信号：**8 个测试文件**，每个能力都有真数据用例；发版前请三个独立视角复审，四个高危问题先复现再修。详见[「这东西靠谱吗」](#这东西靠谱吗)。
 
 ---
 
@@ -43,7 +43,7 @@
 - 想让 AI 一键自动生成整本小说
 - 想要零投入全自动的
 
-**前置条件**：DeepSeek Harness。命令行版 DSH 0.2.2-rc.1 需要 Node 24.9 或更新版本，官方 Desktop 自带运行时。
+使用 DSH CLI `0.3.0-rc.3` 需要 Node.js `^24.22.3 || >=26.13.1`。官方 Desktop 自带运行时。
 
 ---
 
@@ -72,6 +72,13 @@
 
 ## 安装
 
+**检查更新从插件 0.3.2 开始提供。** 如果 npm 或 GitHub Release 还没有这个版本，可以在源码根目录运行以下命令，安装后重启 DSH Web。
+
+```bash
+npm pack --ignore-scripts
+dsh plugin --profile web add "$PWD/dsh-novel-craft-0.3.2.tgz"
+```
+
 ### DSH Web
 
 ```bash
@@ -95,6 +102,16 @@ dsh plugin --profile web add "$PWD/dsh-novel-craft-0.3.1.tgz"
 ---
 
 ## 怎么用
+
+### 检查更新
+
+在工作台右上角点 **检查更新**。插件会显示当前插件、运行中的 DSH 和 Node.js 版本，分别检查新版插件能否用于当前 DSH，以及升级 DSH 后当前插件是否适配。
+
+- **已通过 Web 测试** 只适用于实际跑过测试的 DSH Web 版本。Desktop 需在原生窗口单独验证。
+- **符合版本要求** 表示通过版本范围检查。未实测的组合建议先看发行说明。
+- **版本不符或信息不足** 时请暂缓升级。离线时仍能查看本机版本，网络恢复后点「重新检查」。
+
+只有点击时才会向 npm 与 GitHub 查询公开版本信息。检查不会发送作品、目录、密钥或本机版本，也不会安装软件。插件取 npm 的 `latest` 与 GitHub 正式发行版中较新的一版，DSH 按官方 npm `latest` 判断，可能包含 RC 预发布版。
 
 ### 一、点它一轮，它就学到一点
 
@@ -190,7 +207,7 @@ C 双层信息差：让掌柜也在算计，读者比主角先看出一层
 
 ## 这东西靠谱吗
 
-**775 条断言 / 7 个测试文件**，每个能力都有真数据用例（不需要浏览器、不需要起 dsh）。测的是"作者会怎么用它"：微调用例会断言"只有被批注的那一段变了，其余段落逐字相同"，开新章用例会验"写入正文前先备份原稿"。
+**8 个测试文件**，每个能力都有真数据用例（不需要浏览器、不需要起 dsh）。测的是"作者会怎么用它"：微调用例会断言"只有被批注的那一段变了，其余段落逐字相同"，开新章用例会验"写入正文前先备份原稿"。
 
 发版前我请了三个独立视角，把宿主半区、浏览器半区、还有上面那句承诺各查了一遍。**四个高危都先复现再修**，复现脚本固化成了回归测试：
 
@@ -244,25 +261,22 @@ C 双层信息差：让掌柜也在算计，读者比主角先看出一层
 不替你写正文；不做"AI 通读全书"；不保证平台过审；没有封面、排版、发布、数据抓取；不替你决定节奏。
 
 **项目成熟度如何？**
-2026 年 9 月开源，还很新。可靠性信号：775 条断言 / 7 个测试文件；发版前三个独立视角复审；四个高危问题先复现再修，并固化成回归测试。
+2026 年 9 月开源，还很新。可靠性信号：8 个测试文件；发版前三个独立视角复审；四个高危问题先复现再修，并固化成回归测试。
 
 ---
 
 ## 兼容性
 
-dsh 是一组各自独立发版的包——同一个公开版本里，CLI 可能是 `0.1.5-rc.2` 而客户端运行时还是 `0.1.1-rc.2`。所以本插件不锁版本号，peer 依赖声明为 `*`，运行时从你的 profile 解析。
+DSH Web 实测版本包括 `0.2.2-rc.5`、`0.3.0-rc.2` 和 [`0.3.0-rc.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3)。旧版 `0.1.2-rc.1` 仅在使用 2026 年 12 月 7 日的宿主依赖快照时通过。用当前依赖全新安装该旧版时，DSH 自带的 `agent-presets` 曾启动失败。
 
-DSH Web 已验证 `0.2.2-rc.1`。新版 Web 和官方 Desktop 使用 DSH 的认证 API。较早的宿主保留回环 HTTP 入口。
-
-一条命令自证：
+宿主按 `engines.dsh` 判断版本范围。插件优先读取当前 profile 的运行版本，旧版才尝试读取实际启动的 DSH CLI 包。各个客户端和模型包独立发版，它们的版本不能代表宿主版本。新版 Web 和官方 Desktop 使用认证 API，早期宿主保留回环 HTTP 入口。
 
 ```bash
-node scripts/check-dsh-compat.mjs next    # 或 latest / alpha / 具体版本号
+npm ci
+node scripts/check-dsh-compat.mjs latest --strict
 ```
 
-脚本用独立 `DSH_HOME` 启动真实宿主，检查认证、保存候选目录、重载后读取候选稿，以及客户端模块下发。
-
-> 运行新版冒烟测试请用 Node 24.9 或更新版本。可用 `DSH_NODE` 指定 Node 路径。
+脚本在隔离的 `DSH_HOME` 里安装打包后的插件，验证宿主登录、目录保存、读稿、客户端加载和版本识别。可用 `DSH_NODE` 指定宿主的 Node 路径。
 
 两个写给插件作者的坑：**行的 `apply` 可能早于服务挂载**（同步 `apply` 里 `ctx.get('webServer')` 会是 `undefined`，本插件因此改成 `ctx.inject` 等就绪 + 超时兜底）；**客户端 bundle 的下发地址变了**（新版是组合脚本 `/plugins/??a/client.js,b/client.js&rev=…`）。
 
@@ -319,10 +333,11 @@ node scripts/check-dsh-compat.mjs next    # 或 latest / alpha / 具体版本号
 
 ### 宿主半区 HTTP API（只服务 127.0.0.1）
 
-全部在 `/novel-craft/api/` 下，`enabled: false` 时整体 503。共 23 条，挑几条主要的：
+新版走 `/api/novel-craft/`，旧版走 `/novel-craft/api/`。设置 `enabled: false` 时返回 503。下表列出常用接口。
 
 | 方法 | 路径 | 作用 |
 |---|---|---|
+| POST | `updates` | `action` 为 `status` 时只读本机版本，`check` 时查询公开发布信息 |
 | GET | `state` | 候选稿段落 + 标注 + 档案 + 证据摘录情况 + 待提炼数 + 模型路由 |
 | POST | `marks` / `evidence` / `distill` / `rules` / `profile` | 抽卡这条主线的写入 |
 | GET | `discover` | 推荐目录（含篇数，5 秒短缓存） |
@@ -345,13 +360,13 @@ node scripts/check-dsh-compat.mjs next    # 或 latest / alpha / 具体版本号
 ### 测试
 
 ```bash
-npm install
-npm test        # 7 个文件 775 条断言
+npm ci
+npm test        # 8 个测试文件
 ```
 
 跑单个：`node test/workbench.test.mjs`（0.2 的能力）、`node test/ledger.test.mjs`、`node test/plot.test.mjs`、`node test/pipeline.test.mjs`。
 
-测试**不依赖任何本机路径**：作品目录由 `test/fixtures.mjs` 在临时目录里造，写操作全在临时目录，跑完就删。刚 clone 下来没装依赖时会打印「跳过」，不会甩一堆看不懂的红。
+测试**不依赖任何本机路径**：作品目录由 `test/fixtures.mjs` 在临时目录里造，写操作全在临时目录，跑完就删。首次运行前请先执行 `npm ci`。
 
 ### 目录结构
 
@@ -359,9 +374,9 @@ npm test        # 7 个文件 775 条断言
 dsh-novel-craft-plugin/
 ├── package.json         # dsh.bundle.patch + dsh.client.platform=web
 ├── cordis.patch.yml     # 安装时把插件行插进 profile 组合
-├── lib/index.js         # 宿主半区：settings + 23 条回环路由 + 模型调用编排
+├── lib/index.js         # 宿主半区：settings + 认证与回环路由 + 模型调用编排
 ├── lib/client.js        # 浏览器半区：工作台本体（七个页签，无 JSX）
-├── lib/core/            # 十个模块，彼此只共享 text.js
+├── lib/core/            # 工作台核心模块
 │   ├── text.js          #   分段/字数/安全读写/章号解析 + 写队列与原子写
 │   ├── workspace.js     #   作品根识别、章节看板、人物卡、轮次目录
 │   ├── pack.js          #   写作包 + 上下文预算
@@ -371,8 +386,9 @@ dsh-novel-craft-plugin/
 │   ├── pipeline.js      #   七阶段定义、产物检查、门禁、起草提示词
 │   ├── provenance.js    #   规律 → 证据
 │   ├── draft.js         #   开新章：方向、候选、合并、定稿归一化
+│   ├── updates.js       #   手动查询发行版、判断 DSH 兼容性
 │   └── llm.js           #   一次性模型调用（六个调用点共用）
-├── test/                # 7 个测试文件
+├── test/                # 8 个测试文件
 ├── DEVELOPMENT.md       # 改这个仓库前先读（不进 npm 包）
 └── LICENSE, THIRD_PARTY_NOTICES.md
 ```

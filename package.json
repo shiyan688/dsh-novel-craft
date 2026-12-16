@@ -1,17 +1,18 @@
 {
   "name": "dsh-novel-craft",
   "description": "DSH 小说创作工作台：抽卡式作者选段 → 蒸馏成「作者偏好档案」（只有规律、不放原文），再往下走章节看板、每章写作包、批注式微调、账目与情节体检、立项到完本的阶段门禁。",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "license": "MIT",
   "type": "module",
   "main": "lib/index.js",
   "scripts": {
-    "test": "node test/static-guard.test.mjs && node test/ledger.test.mjs && node test/plot.test.mjs && node test/pipeline.test.mjs && node test/host-api.test.mjs && node test/workbench.test.mjs && node test/client-render.test.mjs",
+    "test": "node test/static-guard.test.mjs && node test/ledger.test.mjs && node test/plot.test.mjs && node test/pipeline.test.mjs && node test/host-api.test.mjs && node test/workbench.test.mjs && node test/client-render.test.mjs && node --test test/updates.test.mjs",
     "compat": "node scripts/check-dsh-compat.mjs",
     "test:workbench": "node test/workbench.test.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20",
+    "dsh": ">=0.1.2-rc.1"
   },
   "exports": {
     ".": "./lib/index.js",
@@ -71,6 +72,15 @@
   },
   "devDependencies": {
     "react": "^18.2.0 || ^19.0.0",
-    "react-dom": "^18.2.0 || ^19.0.0"
-  }
+    "react-dom": "^18.2.0 || ^19.0.0",
+    "playwright-core": "1.61.1"
+  },
+  "dependencies": {
+    "semver": "^7.8.5"
+  },
+  "dshWebTested": [
+    "0.2.2-rc.5",
+    "0.3.0-rc.2",
+    "0.3.0-rc.3"
+  ]
 }
