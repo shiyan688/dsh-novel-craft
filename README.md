@@ -376,7 +376,7 @@ dsh-novel-craft-plugin/
 ├── cordis.patch.yml     # 安装时把插件行插进 profile 组合
 ├── lib/index.js         # 宿主半区：settings + 认证与回环路由 + 模型调用编排
 ├── lib/client.js        # 浏览器半区：工作台本体（七个页签，无 JSX）
-├── lib/core/            # 十个模块，彼此只共享 text.js
+├── lib/core/            # 工作台核心模块
 │   ├── text.js          #   分段/字数/安全读写/章号解析 + 写队列与原子写
 │   ├── workspace.js     #   作品根识别、章节看板、人物卡、轮次目录
 │   ├── pack.js          #   写作包 + 上下文预算
@@ -386,6 +386,7 @@ dsh-novel-craft-plugin/
 │   ├── pipeline.js      #   七阶段定义、产物检查、门禁、起草提示词
 │   ├── provenance.js    #   规律 → 证据
 │   ├── draft.js         #   开新章：方向、候选、合并、定稿归一化
+│   ├── updates.js       #   手动查询发行版、判断 DSH 兼容性
 │   └── llm.js           #   一次性模型调用（六个调用点共用）
 ├── test/                # 8 个测试文件
 ├── DEVELOPMENT.md       # 改这个仓库前先读（不进 npm 包）

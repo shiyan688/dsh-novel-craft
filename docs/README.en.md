@@ -366,7 +366,7 @@ dsh-novel-craft-plugin/
 ├── cordis.patch.yml      # inserts the plugin row into the profile composition
 ├── lib/index.js         # host half: settings + authenticated and loopback routes + model calls
 ├── lib/client.js        # browser half: the workbench (seven tabs, no JSX)
-├── lib/core/            # ten modules sharing only text.js
+├── lib/core/            # workbench modules
 │   ├── text.js          #   segmentation, safe IO, chapter parsing, write queue + atomic writes
 │   ├── workspace.js     #   book-root detection, chapter board, cast, round dirs
 │   ├── pack.js          #   writing pack + context budget
@@ -376,6 +376,7 @@ dsh-novel-craft-plugin/
 │   ├── pipeline.js      #   seven stages, artifact checks, gates, drafting prompts
 │   ├── provenance.js    #   rule → evidence
 │   ├── draft.js         #   new chapter: directions, candidates, merge, finalisation
+│   ├── updates.js       #   manual release and DSH compatibility checks
 │   └── llm.js           #   one-shot model calls (shared by all six call sites)
 ├── test/                # 8 test files
 ├── DEVELOPMENT.md       # read before changing code (not in the npm package)

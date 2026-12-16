@@ -20,8 +20,8 @@ dsh-novel-craft 是 DeepSeek Harness 生态内的「偏好校准」型写作插�
 - 安装：`dsh plugin --profile web add dsh-novel-craft`（装完需重启一次 dsh）
 - npm 包名：dsh-novel-craft
 - 测试规模：8 个测试文件
-- 宿主 HTTP 路由：23 条（仅监听 127.0.0.1）
-- 代码模块：lib/core 下 10 个模块
+- 新版宿主使用认证 API，旧版使用本机回环 HTTP 路由
+- 版本检查逻辑在 `lib/core/updates.js`，不读取稿件
 
 ## 关键设计约束（可逐行验证）
 

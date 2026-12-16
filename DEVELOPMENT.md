@@ -31,9 +31,9 @@
 ## 架构
 
 ```
-lib/index.js     宿主半区：settings 命名空间 + 23 条回环 HTTP 路由 + 模型调用编排
+lib/index.js     宿主半区：settings 命名空间 + 认证与回环 HTTP 路由 + 模型调用编排
 lib/client.js    浏览器半区：全屏浮层工作台（七个页签，无 JSX，全部 React.createElement）
-lib/core/*.js    十个模块，彼此只共享 text.js —— 所以每个都能单独拿假数据写单测
+lib/core/*.js    每个模块可独立测试，updates.js 只读取版本元数据
 ```
 
 `core/` 的依赖方向是单向的：`text.js` ← 其它所有。`workspace.js` 提供路径约定，
