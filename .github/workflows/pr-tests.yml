@@ -15,3 +15,17 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm test
+      - name: 检查工作台预览
+        run: |
+          node scripts/build-preview.mjs
+          git diff --quiet -- docs/preview.html || {
+            git diff -U0 -- docs/preview.html | cut -c1-160 | head -40
+            exit 1
+          }
+      - run: npm pack --ignore-scripts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dsh-novel-craft
+          path: dsh-novel-craft-*.tgz
+          if-no-files-found: error
+          retention-days: 14

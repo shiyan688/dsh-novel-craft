@@ -39,4 +39,8 @@ jobs:
       - if: github.event_name != 'pull_request'
         run: npm test
       - name: 在独立 Web 宿主上验证打包后的插件
-        run: node scripts/check-dsh-compat.mjs ${{ matrix.dsh }} --strict ${{ matrix.dsh == 'latest' && '--check-updates' || '' }}
+        # 0.1.2-rc.1 的 agent-presets 随间接依赖变化而启动失败。仅旧基线复用上次成功周检时的依赖。
+        run: >-
+          node scripts/check-dsh-compat.mjs ${{ matrix.dsh }} --strict
+          ${{ matrix.dsh == '0.1.2-rc.1' && '--before=2026-12-07T15:28:23Z' || '' }}
+          ${{ matrix.dsh == 'latest' && '--check-updates' || '' }}

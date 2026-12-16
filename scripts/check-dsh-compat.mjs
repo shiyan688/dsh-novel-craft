@@ -56,6 +56,7 @@ const args = process.argv.slice(2)
 const KEEP = args.includes('--keep')
 const strict = args.includes('--strict')
 const spec = args.find((a) => !a.startsWith('--')) ?? 'next'
+const before = args.find((arg) => arg.startsWith('--before='))
 const BOOT_TIMEOUT_MS = 120_000
 const PLUGIN_TIMEOUT_MS = 45_000
 
@@ -163,11 +164,12 @@ async function main() {
 
     // ── 1. 装一份指定版本的 dsh ────────────────────────────────────────────
     await writeFile(join(install, 'package.json'), JSON.stringify({ name: 'compat-probe', private: true }, null, 2))
+    if (before) console.log('        旧版宿主依赖快照 ' + before)
     const binPath = resolve(process.env.DSH_BIN ?? join(install, 'node_modules/@deepseek-ai/dsh/lib/bin.js'))
     const installed = process.env.DSH_BIN === undefined
       ? await run(
         'npm',
-        ['install', `@deepseek-ai/dsh@${spec}`, '--no-audit', '--no-fund', '--cache', join(work, '.npm-cache')],
+        ['install', `@deepseek-ai/dsh@${spec}`, ...(before ? [before] : []), '--no-audit', '--no-fund', '--cache', join(work, '.npm-cache')],
         { cwd: install, timeoutMs: 300_000 },
       )
       : { code: 0, err: '', out: '' }
@@ -359,7 +361,7 @@ async function main() {
       const body = await response.text()
       record(
         '客户端半区可下发（内容含插件标记）',
-        response.ok && body.includes('抽卡工作台') && body.includes('__ModuleLoader__'),
+        response.ok && body.includes('抽卡工作台') && body.includes('__ModuleLoader__') && body.includes('检查更新'),
         `HTTP ${response.status} · ${Buffer.byteLength(body)} 字节`,
       )
     }
@@ -371,9 +373,9 @@ async function main() {
     await new Promise((r) => setTimeout(r, 800))
     if (checks.some((c) => !c.ok) && pluginLog) {
       const errors = pluginLog.split('\n').filter((line) =>
-        line.trim() &&
+        /error|warn|failed|exception|cannot|missing|not found|incompatibl/i.test(line) &&
         !/token|cookie|authorization|password|secret|api.?key/i.test(line))
-      console.log('DSH 诊断', errors.slice(-60).map((line) => line.slice(0, 350)).join('\n'))
+      console.log('DSH 诊断', errors.slice(-8).map((line) => line.slice(0, 350)).join('\n'))
     }
     if (KEEP) await writeFile(logPath, pluginLog)
     if (KEEP) console.log(`\n现场保留在 ${work}（--keep）`)
