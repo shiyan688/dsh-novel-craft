@@ -6,7 +6,7 @@
   "type": "module",
   "main": "lib/index.js",
   "scripts": {
-    "test": "node test/static-guard.test.mjs && node test/ledger.test.mjs && node test/plot.test.mjs && node test/pipeline.test.mjs && node test/host-api.test.mjs && node test/workbench.test.mjs && node test/client-render.test.mjs",
+    "test": "node test/static-guard.test.mjs && node test/ledger.test.mjs && node test/plot.test.mjs && node test/pipeline.test.mjs && node test/host-api.test.mjs && node test/workbench.test.mjs && node test/client-render.test.mjs && node --test test/updates.test.mjs",
     "compat": "node scripts/check-dsh-compat.mjs",
     "test:workbench": "node test/workbench.test.mjs"
   },

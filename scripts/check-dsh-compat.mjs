@@ -25,7 +25,8 @@
  */
 import { execFileSync, spawn } from 'node:child_process'
 import { createServer } from 'node:net'
-import { cp, mkdtemp, mkdir, rm, readFile, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, mkdir, rm, readFile, writeFile, symlink } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -165,6 +166,15 @@ async function checkBrowser(origin, session, version, pluginVersion) {
     page.on('request', (req) => {
       if (req.url() === origin + '/api/novel-craft/updates') requests++
     })
+    // 首次启动有欢迎提示和可选的账号/模型向导。只关闭临时 profile 的引导。
+    const modal = page.getByRole('dialog')
+    for (const button of [
+      modal.getByRole('button', { name: /^(继续|Continue)$/i }),
+      modal.filter({ hasText: /API Key/i }).getByRole('button', { name: /^(关闭|Close)$/i }),
+      modal.getByRole('button', { name: /^(稍后配置|Configure later)$/i }),
+    ]) {
+      await page.addLocatorHandler(button, (visible) => visible.click(), { times: 1 })
+    }
     await page.goto(origin, { waitUntil: 'domcontentloaded' })
     await page.getByRole('button', { name: /抽卡工作台|Gacha workbench/i }).first().click()
     const trigger = page.locator('.nc-update-button')
@@ -284,7 +294,8 @@ async function main() {
     if (added.code !== 0) throw new Error('插件安装失败 ' + added.err.slice(-400))
     record('插件打包安装', existsSync(join(pluginCopy, 'lib/index.js')), packed.filename)
     await mkdir(join(pluginCopy, 'node_modules'), { recursive: true })
-    await cp(namespace, join(pluginCopy, 'node_modules/@deepseek-ai'), { recursive: true, dereference: false })
+    // 保持宿主依赖树完整。单独复制命名空间会丢失提升到上级的间接依赖。
+    await symlink(namespace, join(pluginCopy, 'node_modules/@deepseek-ai'), 'junction')
     const profilePkgPath = join(profileDir, 'package.json')
     const profilePkg = JSON.parse(await readFile(profilePkgPath, 'utf8'))
     profilePkg.dependencies = { ...(profilePkg.dependencies ?? {}), 'dsh-novel-craft': `link:${pluginCopy}` }
@@ -297,8 +308,20 @@ async function main() {
     await writeFile(profilePkgPath, JSON.stringify(profilePkg, null, 2) + '\n')
     await mkdir(join(profileDir, 'node_modules'), { recursive: true })
     await rm(join(profileDir, 'node_modules/dsh-novel-craft'), { recursive: true, force: true })
-    await cp(pluginCopy, join(profileDir, 'node_modules/dsh-novel-craft'), { recursive: true, dereference: false })
+    const installedPlugin = join(profileDir, 'node_modules/dsh-novel-craft')
+    await cp(pluginCopy, installedPlugin, { recursive: true, dereference: false, verbatimSymlinks: true })
     record('插件写入 profile', true, 'dependencies + bundles + node_modules')
+
+    // 用宿主实际安装的消息构造器和 BlockAssembler 组装一次模拟流，不发送模型请求。
+    const { callModel } = await import(pathToFileURL(join(installedPlugin, 'lib/core/llm.js')).href)
+    const result = await callModel({
+      async *stream(options) {
+        if (options.messages.length !== 1) throw new Error('缺少用户消息')
+        yield { type: 'text-delta', index: 0, text: '试写' }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      },
+    }, { provider: 'mock', model: 'mock' }, { system: 'test', user: 'test' })
+    record('DSH 消息与流式文本组装', result.text === '试写' && result.finish === 'stop')
 
     // ── 4. 第二次启动：本次才装载插件 ──────────────────────────────────────
     const second = await freePort()
