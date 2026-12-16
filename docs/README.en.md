@@ -21,7 +21,7 @@ Uncheck Quick trial to use the book's full chapter length and choose 2–16 dire
 
 ## Installation
 
-Prepare a local book folder and configure a working model in DeepSeek Harness. The DSH Web CLI at 0.2.2-rc.1 requires Node.js 24.9 or later. Official Desktop bundles its runtime. The plugin is free and your model service may charge for calls.
+Prepare a local book folder and configure a working model in DeepSeek Harness. The DSH Web CLI at 0.3.0-rc.3 requires Node.js `^24.22.3 || >=26.13.1`. Official Desktop bundles its runtime. The plugin is free and your model service may charge for calls.
 
 ### DSH Web
 
@@ -57,6 +57,18 @@ Restart dsh after installing or updating. The workbench appears at the bottom of
 Add `dsh-novel-craft` on the Plugins page, quit Desktop completely and reopen it. You can also start Desktop once, quit and run `dsh plugin --profile desktop add dsh-novel-craft` with the Desktop-installed CLI. Current Web and Desktop use the authenticated DSH API. Older hosts retain the loopback HTTP entry point. The compatibility script exercises Web. Native windows on Windows and macOS still need testing.
 
 To inspect the UI first, download [preview.html](./preview.html) and open it in a browser. It is a component-rendered interactive snapshot, not a hosted model demo.
+
+### Check for updates
+
+Select **Check for updates** at the top right of the workbench. The dialog shows your installed plugin, running DSH and Node.js versions. It checks the new plugin against your host, and your installed plugin against a newer DSH release.
+
+- **Web tests passed** applies only to the exact Web versions tested. Desktop requires separate native testing.
+- **Meets the DSH requirement** means the release satisfies the declared range. Review the release notes for untested combinations.
+- **Mismatch or unknown compatibility** means you should hold off on upgrading. If offline, you can still see local versions and retry later.
+
+Only a manual check contacts npm and GitHub. It sends no drafts, paths, credentials or local versions and never installs anything. The plugin check compares npm `latest` with the latest non-prerelease on GitHub. DSH follows npm `latest`, which may be a release candidate.
+
+Web tests cover `0.2.2-rc.5`, `0.3.0-rc.2` and [`0.3.0-rc.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3). The legacy `0.1.2-rc.1` check passed with host dependencies as of December 7, 2026. A fresh install of that legacy release with newer dependencies failed during DSH's own `agent-presets` startup.
 
 ## Capabilities
 
@@ -99,7 +111,7 @@ Merging, chapter dashboards and local checks do not call a model. See [DEVELOPME
 
 **What if no text is generated?** Check that the default dsh model works, or configure `distillProvider` / `distillModel`. Empty candidate replies return an error without overwriting an existing candidate. For the Web CLI, check the Node requirement for your DSH release.
 
-**Do tests prove better prose?** No. Seven test files cover persistence, APIs, rendered components and workflows; model-dependent tests use a substitute. Compatibility smoke tests check host loading and routes. Real writing quality, cost and repeated use need writer evaluation.
+**Do tests prove better prose?** No. Eight test files cover persistence, APIs, rendered components and workflows; model-dependent tests use a substitute. Compatibility smoke tests check host loading and routes. Real writing quality, cost and repeated use need writer evaluation.
 
 **Do plot checks understand the whole book?** They primarily inspect strings and structured records locally. They cannot guarantee detection of semantic contradictions, repetition or every unresolved plot thread.
 

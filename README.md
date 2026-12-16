@@ -25,7 +25,7 @@
 
 ## 安装
 
-准备一个本地作品目录，并在 DeepSeek Harness 中配置可用的模型。DSH Web 命令行版 0.2.2-rc.1 需要 Node.js 24.9 或更新版本，官方 Desktop 自带运行时。插件免费，模型调用按你配置的服务计费。
+准备一个本地作品目录，并在 DeepSeek Harness 中配置可用的模型。DSH Web 命令行版 0.3.0-rc.3 需要 Node.js `^24.22.3 || >=26.13.1`，官方 Desktop 自带运行时。插件免费，模型调用按你配置的服务计费。
 
 ### DSH Web
 
@@ -66,6 +66,18 @@ dsh plugin --profile web add "$PWD"
 在「插件」页面添加 `dsh-novel-craft`，完全退出并重新打开 Desktop。也可以先启动一次 Desktop 并退出，然后用 Desktop 安装的 CLI 运行 `dsh plugin --profile desktop add dsh-novel-craft`。新版 Web 和 Desktop 使用宿主的认证接口，旧版保留回环 HTTP 入口。兼容脚本验证 Web，Windows 和 macOS 原生窗口仍待实测。
 
 只看界面可以下载并在浏览器中打开 [docs/preview.html](https://github.com/shiyan688/dsh-novel-craft/blob/main/docs/preview.html)：它是组件渲染的交互快照，不会调用模型，也不是在线试用服务。
+
+### 检查更新
+
+在工作台右上角点 **检查更新**。插件会显示当前插件、运行中的 DSH 和 Node.js 版本，分别检查新版插件能否用于当前 DSH，以及升级 DSH 后当前插件是否适配。
+
+- **已通过 Web 测试** 只适用于实际跑过测试的 DSH Web 版本。Desktop 需在原生窗口单独验证。
+- **符合版本要求** 表示通过版本范围检查。未实测的组合建议先看发行说明。
+- **版本不符或信息不足** 时请暂缓升级。离线时仍能查看本机版本，网络恢复后点「重新检查」。
+
+只有点击时才会向 npm 与 GitHub 查询公开版本信息。检查不会发送作品、目录、密钥或本机版本，也不会安装软件。插件取 npm 的 `latest` 与 GitHub 正式发行版中较新的一版，DSH 按官方 npm `latest` 判断，可能包含 RC 预发布版。
+
+DSH Web 实测版本包括 `0.2.2-rc.5`、`0.3.0-rc.2` 和 [`0.3.0-rc.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3)。旧版 `0.1.2-rc.1` 仅在使用 2026 年 12 月 7 日的宿主依赖快照时通过。用当前依赖全新安装该旧版时，DSH 自带的 `agent-presets` 曾启动失败。
 
 ## 已有能力
 
@@ -110,7 +122,7 @@ dsh plugin --profile web add "$PWD"
 
 **模型没有输出/无法调用怎么办？** 先确认 dsh 默认模型能独立完成一次请求，或在插件设置中指定 `distillProvider` / `distillModel`。空候选不会覆盖已有稿件。使用 Web CLI 时请核对相应 DSH 版本的 Node 要求。
 
-**测试证明文风提升了吗？** 没有。现有 7 个测试文件覆盖数据保存、接口、组件渲染与工作流；模型部分使用替身。兼容冒烟检查宿主加载和路由。实际写作质量、成本和复用意愿需要真实作者验证。
+**测试证明文风提升了吗？** 没有。现有 8 个测试文件覆盖数据保存、接口、组件渲染与工作流；模型部分使用替身。兼容冒烟检查宿主加载和路由。实际写作质量、成本和复用意愿需要真实作者验证。
 
 **长篇检查会理解全文吗？** 情节体检主要是本地字符串与结构统计，不能保证发现语义矛盾、重复或所有伏笔问题。
 

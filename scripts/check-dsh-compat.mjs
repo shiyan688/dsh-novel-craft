@@ -2,30 +2,30 @@
  * dsh 版本兼容性冒烟测试。
  *
  * 做什么：在临时目录里装一份**指定版本**的 dsh（默认 `next`），把本插件按 profile 的
- * 方式挂上去，用独立的 DSH_HOME 起一个 web 服务，然后断言三件事：
- *   1. 宿主半区加载成功、自带路由可用（`/novel-craft/api/state` 返回 200 与完整字段）；
+ * 方式挂上去，用独立的 DSH_HOME 起一个 Web 服务，检查以下行为。
+ *   1. 宿主半区加载成功、自带路由可用（`/api/novel-craft/state` 或旧版入口返回完整字段）；
  *   2. 客户端半区被名册收录（启动清单里出现 `dsh-novel-craft` 行）；
- *   3. 该半区能按要求下发（取清单给的那个 URL，内容包含插件标记）。
+ *   3. 客户端可下发，更新检查能识别实际运行版本，宿主可以组装模拟模型输出。
  *
  * 为什么要单独装一份：dsh 是一组各自独立发版的包，直接拿本机 profile 测等于自欺欺人。
  * 全程隔离（临时 DSH_HOME + 随机端口 + 独立 node_modules），跑完就删。
  *
- * Node 版本：dsh 0.2.2-rc.1 要求 >=24.9.0；旧版可用 Node 22。
+ * Node 版本：dsh 0.3.0-rc.3 要求 ^24.22.3 || >=26.13.1。
  * 可用 DSH_NODE 指定解释器。DSH_BIN 可指定已安装的同版本 CLI，复用制品排查。
  *
  * 用法：
  *   node scripts/check-dsh-compat.mjs            # 测 npm 的 next
  *   node scripts/check-dsh-compat.mjs latest     # 测 npm 的 latest
- *   node scripts/check-dsh-compat.mjs 0.1.6-alpha.1
+ *   node scripts/check-dsh-compat.mjs latest --strict --browser --check-updates
+ *   node scripts/check-dsh-compat.mjs 0.1.2-rc.1 --strict --before=2026-12-07T15:28:23Z
  *   node scripts/check-dsh-compat.mjs alpha --keep   # 保留现场排查
  *
- * 退出码：0 = 全通过，或"该版本在 npm 上已无法安装"（上游制品问题，按跳过处理并警告）；
- *         1 = 插件在该版本上真的失败了（CI 里据此报警）。
- * 想连"装不上"也判定失败，加 --strict。
+ * CI 用 --strict，安装或启动失败也返回 1。默认模式下安装失败会显式标为跳过。
  */
 import { execFileSync, spawn } from 'node:child_process'
 import { createServer } from 'node:net'
-import { cp, mkdtemp, mkdir, rm, readFile, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, mkdir, rm, readFile, writeFile, symlink } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -56,6 +56,7 @@ const args = process.argv.slice(2)
 const KEEP = args.includes('--keep')
 const strict = args.includes('--strict')
 const spec = args.find((a) => !a.startsWith('--')) ?? 'next'
+const before = args.find((arg) => arg.startsWith('--before='))
 const BOOT_TIMEOUT_MS = 120_000
 const PLUGIN_TIMEOUT_MS = 45_000
 
@@ -145,11 +146,63 @@ async function writeSummary(markdown) {
   await writeFile(path, markdown, { flag: 'a' }).catch(() => {})
 }
 
+/** Use the same authenticated loopback session as the API probe, never a personal browser profile. */
+async function checkBrowser(origin, session, version, pluginVersion) {
+  const { chromium } = await import('playwright-core')
+  const browser = await chromium.launch({ channel: 'chrome' })
+  const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1366, height: 900 } })
+  page.setDefaultTimeout(20_000)
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message.split('\n')[0].slice(0, 130)))
+  try {
+    if (session.cookie) {
+      await page.context().addCookies(session.cookie.split('; ').map((cookie) => {
+        const at = cookie.indexOf('=')
+        return { name: cookie.slice(0, at), value: cookie.slice(at + 1), url: origin }
+      }))
+    }
+    let requests = 0
+    page.on('request', (req) => {
+      if (req.url() === origin + '/api/novel-craft/updates') requests++
+    })
+    // 首次启动有欢迎提示和可选的账号/模型向导。只关闭临时 profile 的引导。
+    const modal = page.getByRole('dialog')
+    for (const button of [
+      modal.getByRole('button', { name: /^(继续|Continue)$/i }),
+      modal.filter({ hasText: /API Key/i }).getByRole('button', { name: /^(关闭|Close)$/i }),
+      modal.getByRole('button', { name: /^(稍后配置|Configure later)$/i }),
+    ]) {
+      await page.addLocatorHandler(button, (visible) => visible.click(), { times: 1 })
+    }
+    await page.goto(origin, { waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: /抽卡工作台|Gacha workbench/i }).first().click()
+    const trigger = page.locator('.nc-update-button')
+    await trigger.waitFor()
+    record('打开工作台不会检查更新', requests === 0)
+    await trigger.click()
+    const dialog = page.locator('dialog.nc-updates[open]')
+    await dialog.getByText(pluginVersion, { exact: false }).first().waitFor()
+    const result = await dialog.innerText()
+    record('点击更新后显示宿主和插件版本', requests === 1 && result.includes(version) && result.includes(pluginVersion))
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    record('Esc 只关闭更新面板', await trigger.isVisible())
+  } catch (error) {
+    const labels = await page.getByRole('button').allInnerTexts().catch(() => [])
+    const safe = (value) => !/token|cookie|secret|password|api.?key|https?:/i.test(value)
+    console.log('Web UI', labels.filter(safe).slice(0, 20).map((label) => label.slice(0, 45)), errors.filter(safe).slice(-4))
+    throw new Error('浏览器检查失败 ' + error.message.split('\n')[0])
+  } finally {
+    await browser.close()
+  }
+}
+
 async function main() {
   const work = await mkdtemp(join(tmpdir(), 'dsh-compat-'))
   const home = join(work, 'home')
   const install = join(work, 'dsh')
-  const pluginCopy = join(work, 'plugin')
+  const staging = join(work, 'staging')
+  const pluginCopy = join(staging, 'node_modules/dsh-novel-craft')
   const logPath = join(work, 'boot.log')
   await mkdir(home, { recursive: true })
   await mkdir(install, { recursive: true })
@@ -162,11 +215,12 @@ async function main() {
 
     // ── 1. 装一份指定版本的 dsh ────────────────────────────────────────────
     await writeFile(join(install, 'package.json'), JSON.stringify({ name: 'compat-probe', private: true }, null, 2))
+    if (before) console.log('        旧版宿主依赖快照 ' + before)
     const binPath = resolve(process.env.DSH_BIN ?? join(install, 'node_modules/@deepseek-ai/dsh/lib/bin.js'))
     const installed = process.env.DSH_BIN === undefined
       ? await run(
         'npm',
-        ['install', `@deepseek-ai/dsh@${spec}`, '--no-audit', '--no-fund', '--cache', join(work, '.npm-cache')],
+        ['install', `@deepseek-ai/dsh@${spec}`, ...(before ? [before] : []), '--no-audit', '--no-fund', '--cache', join(work, '.npm-cache')],
         { cwd: install, timeoutMs: 300_000 },
       )
       : { code: 0, err: '', out: '' }
@@ -174,10 +228,10 @@ async function main() {
       // 老版本（0.1.0-rc.x / 0.1.1-rc.x 等）现在从 npm 全新安装会卡死/失败，
       // 这是上游制品的问题，不代表插件不兼容——按"跳过"处理，但要把话说清楚。
       const tail = (installed.err || installed.out).split('\n').filter(Boolean).slice(-2).join(' ')
-      console.log(`  ⚠️  跳过 dsh@${spec}：这个版本在 npm 上已无法全新安装（上游制品问题）`)
+      console.log(`  ⚠️  跳过 dsh@${spec}：宿主安装失败或 CLI 文件缺失`)
       if (tail !== '') console.log(`      ${tail}`)
-      await writeSummary(`## dsh@${spec} — 跳过\n\n该版本在 npm 上无法全新安装（安装退出码 ${installed.code}），属上游制品问题，未被判定为兼容性失败。\n`)
-      console.log(`\ndsh@${spec} 兼容性：跳过 ⚠️（版本装不上，非插件问题）`)
+      await writeSummary(`## dsh@${spec} — 跳过\n\n本次安装未完成（退出码 ${installed.code}），无法判定兼容性。\n`)
+      console.log(`\ndsh@${spec} 兼容性：跳过 ⚠️（未完成宿主安装）`)
       process.exitCode = strict || process.env.DSH_BIN !== undefined ? 1 : 0
       return
     }
@@ -226,12 +280,21 @@ async function main() {
     record('profile 自动初始化', existsSync(join(profileDir, 'package.json')), profileDir)
 
     // ── 3. 把插件按 profile 的方式挂上去（等价于 dsh plugin add，但不依赖 pnpm）──
-    await cp(REPO_ROOT, pluginCopy, {
-      recursive: true,
-      filter: (src) => !/[\\/](node_modules|\.git|docs)([\\/]|$)/.test(src) && !src.endsWith('.npm-cache'),
-    })
+    // 安装实际分发包，保留插件自己的运行依赖，由宿主提供 peer。
+    const packed = JSON.parse(execFileSync('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', work], {
+      cwd: REPO_ROOT, encoding: 'utf8',
+    }))[0]
+    await mkdir(staging)
+    await writeFile(join(staging, 'package.json'), '{"private":true}')
+    const added = await run('npm', [
+      'install', join(work, packed.filename), '--legacy-peer-deps', '--install-strategy=nested',
+      '--ignore-scripts', '--no-audit', '--no-fund',
+    ], { cwd: staging, timeoutMs: 120_000 })
+    if (added.code !== 0) throw new Error('插件安装失败 ' + added.err.slice(-400))
+    record('插件打包安装', existsSync(join(pluginCopy, 'lib/index.js')), packed.filename)
     await mkdir(join(pluginCopy, 'node_modules'), { recursive: true })
-    await cp(namespace, join(pluginCopy, 'node_modules/@deepseek-ai'), { recursive: true, dereference: false })
+    // 保持宿主依赖树完整。单独复制命名空间会丢失提升到上级的间接依赖。
+    await symlink(namespace, join(pluginCopy, 'node_modules/@deepseek-ai'), 'junction')
     const profilePkgPath = join(profileDir, 'package.json')
     const profilePkg = JSON.parse(await readFile(profilePkgPath, 'utf8'))
     profilePkg.dependencies = { ...(profilePkg.dependencies ?? {}), 'dsh-novel-craft': `link:${pluginCopy}` }
@@ -244,8 +307,20 @@ async function main() {
     await writeFile(profilePkgPath, JSON.stringify(profilePkg, null, 2) + '\n')
     await mkdir(join(profileDir, 'node_modules'), { recursive: true })
     await rm(join(profileDir, 'node_modules/dsh-novel-craft'), { recursive: true, force: true })
-    await cp(pluginCopy, join(profileDir, 'node_modules/dsh-novel-craft'), { recursive: true, dereference: false })
+    const installedPlugin = join(profileDir, 'node_modules/dsh-novel-craft')
+    await cp(pluginCopy, installedPlugin, { recursive: true, dereference: false, verbatimSymlinks: true })
     record('插件写入 profile', true, 'dependencies + bundles + node_modules')
+
+    // 用宿主实际安装的消息构造器和 BlockAssembler 组装一次模拟流，不发送模型请求。
+    const { callModel } = await import(pathToFileURL(join(installedPlugin, 'lib/core/llm.js')).href)
+    const result = await callModel({
+      async *stream(options) {
+        if (options.messages.length !== 1) throw new Error('缺少用户消息')
+        yield { type: 'text-delta', index: 0, text: '试写' }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      },
+    }, { provider: 'mock', model: 'mock' }, { system: 'test', user: 'test' })
+    record('DSH 消息与流式文本组装', result.text === '试写' && result.finish === 'stop')
 
     // ── 4. 第二次启动：本次才装载插件 ──────────────────────────────────────
     const second = await freePort()
@@ -293,6 +368,23 @@ async function main() {
       const guest = await fetch(new URL(prefix + 'state', origin))
       record('共享 API 拒绝未登录访问', guest.status === 401, `HTTP ${guest.status}`)
     }
+    if (probe.ready) {
+      const updates = (action) => request(prefix + 'updates', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action }),
+      })
+      const status = await (await updates('status')).json()
+      const pkg = JSON.parse(await readFile(join(pluginCopy, 'package.json'), 'utf8'))
+      record('更新面板识别实际宿主和插件版本',
+        status.hostVersion === version && status.platform === 'web' && status.pluginVersion === pkg.version &&
+          (!pkg.dshWebTested.includes(version) || status.compatibility.status === 'tested'),
+        JSON.stringify(status))
+      if (args.includes('--browser')) await checkBrowser(origin, session, version, pkg.version)
+      if (args.includes('--check-updates')) {
+        const live = await (await updates('check')).json()
+        record('查询公开发行信息', !!live.plugin?.version && !!live.dsh?.version,
+          JSON.stringify({ plugin: live.plugin, dsh: live.dsh, partial: live.partial }))
+      }
+    }
     if (probe.ready && prefix === shared) {
       const drafts = join(work, 'drafts')
       await mkdir(drafts)
@@ -334,7 +426,7 @@ async function main() {
       const body = await response.text()
       record(
         '客户端半区可下发（内容含插件标记）',
-        response.ok && body.includes('抽卡工作台') && body.includes('__ModuleLoader__'),
+        response.ok && body.includes('抽卡工作台') && body.includes('__ModuleLoader__') && body.includes('检查更新'),
         `HTTP ${response.status} · ${Buffer.byteLength(body)} 字节`,
       )
     }
@@ -344,6 +436,12 @@ async function main() {
   } finally {
     if (child !== null) child.kill('SIGTERM')
     await new Promise((r) => setTimeout(r, 800))
+    if (checks.some((c) => !c.ok) && pluginLog) {
+      const errors = pluginLog.split('\n').filter((line) =>
+        /error|warn|failed|exception|cannot|missing|not found|incompatibl/i.test(line) &&
+        !/token|cookie|authorization|password|secret|api.?key/i.test(line))
+      console.log('DSH 诊断', errors.slice(-8).map((line) => line.slice(0, 350)).join('\n'))
+    }
     if (KEEP) await writeFile(logPath, pluginLog)
     if (KEEP) console.log(`\n现场保留在 ${work}（--keep）`)
     else await rm(work, { recursive: true, force: true }).catch(() => {})

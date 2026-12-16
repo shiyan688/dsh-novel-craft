@@ -306,6 +306,26 @@ head('客户端半区装载')
   ok('侧栏标题走 i18n', entry === '抽卡工作台', entry)
 }
 
+head('检查更新')
+{
+  const renderUpdate = (data, locale = 'zh') => client.renderToStaticMarkup(
+    client.React.createElement(client.internals.UpdateResult, { t: (key) => client.dicts()[locale][key], data }),
+  )
+  const current = { pluginVersion: '0.3.2', hostVersion: '0.3.0-rc.3', platform: 'web', nodeVersion: '24.22.3',
+    compatibility: { status: 'tested' } }
+  const update = { version: '1.0.0', source: 'github', newer: true,
+    compatibility: { status: 'incompatible', requires: '>=0.4.0' } }
+  const html = renderUpdate({ ...current, plugin: update })
+  ok('分别显示本机实测版与新版不兼容警告', has(html, '已通过 Web 测试') && has(html, '不满足 DSH 版本要求') && has(html, '0.4.0'))
+  ok('只链接发行说明', has(html, 'releases/latest') && !has(html, '安装更新'))
+  const offline = renderUpdate({ ...current, plugin: null, dsh: null })
+  ok('断网保留宿主版本、不显示已是最新版', has(offline, '0.3.0-rc.3') && has(offline, '暂时无法查询') && !has(offline, '已是最新版本'))
+  const partial = renderUpdate({ ...current, partial: true, plugin: { version: '0.3.2', newer: false } })
+  ok('丢失一个发布源时不误报最新版', has(partial, '部分发布源不可用') && !has(partial, '已是最新版本'))
+  const en = renderUpdate({ ...current, plugin: update }, 'en')
+  ok('英文界面也提示 DSH 不兼容', has(en, 'DSH version mismatch') && has(en, 'New version available'))
+}
+
 head('真接口 → 真渲染：候选稿摊开在面板里')
 {
   const state = await host.api('state')

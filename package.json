@@ -1,17 +1,18 @@
 {
   "name": "dsh-novel-craft",
   "description": "面向中文小说作者的 DeepSeek Harness 插件：用段落点赞/点踩提炼可编辑的偏好规则，再用于候选稿与局部改稿；本地保存，MIT 开源，需自备模型服务。",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "license": "MIT",
   "type": "module",
   "main": "lib/index.js",
   "scripts": {
-    "test": "node test/static-guard.test.mjs && node test/ledger.test.mjs && node test/plot.test.mjs && node test/pipeline.test.mjs && node test/host-api.test.mjs && node test/workbench.test.mjs && node test/client-render.test.mjs",
+    "test": "node test/static-guard.test.mjs && node test/ledger.test.mjs && node test/plot.test.mjs && node test/pipeline.test.mjs && node test/host-api.test.mjs && node test/workbench.test.mjs && node test/client-render.test.mjs && node --test test/updates.test.mjs",
     "compat": "node scripts/check-dsh-compat.mjs",
     "test:workbench": "node test/workbench.test.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20",
+    "dsh": ">=0.1.2-rc.1"
   },
   "exports": {
     ".": "./lib/index.js",
@@ -71,6 +72,15 @@
   },
   "devDependencies": {
     "react": "^18.2.0 || ^19.0.0",
-    "react-dom": "^18.2.0 || ^19.0.0"
-  }
+    "react-dom": "^18.2.0 || ^19.0.0",
+    "playwright-core": "1.61.1"
+  },
+  "dependencies": {
+    "semver": "^7.8.5"
+  },
+  "dshWebTested": [
+    "0.2.2-rc.5",
+    "0.3.0-rc.2",
+    "0.3.0-rc.3"
+  ]
 }
