@@ -72,13 +72,15 @@
   },
   "devDependencies": {
     "react": "^18.2.0 || ^19.0.0",
-    "react-dom": "^18.2.0 || ^19.0.0"
+    "react-dom": "^18.2.0 || ^19.0.0",
+    "playwright-core": "1.61.1"
   },
   "dependencies": {
     "semver": "^7.8.5"
   },
   "dshWebTested": [
     "0.2.2-rc.5",
+    "0.3.0-rc.2",
     "0.3.0-rc.3"
   ]
 }

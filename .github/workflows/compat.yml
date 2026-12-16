@@ -26,7 +26,7 @@ jobs:
       fail-fast: false
       matrix:
         # PR 覆盖已知版本及实际发布通道，周检、手动和发版时再跟进 next / alpha。
-        dsh: ${{ fromJSON(github.event_name == 'pull_request' && '["latest","0.3.0-rc.3","0.2.2-rc.5","0.1.2-rc.1"]' || '["latest","next","alpha","0.3.0-rc.3","0.2.2-rc.5","0.1.2-rc.1"]') }}
+        dsh: ${{ fromJSON(github.event_name == 'pull_request' && '["latest","0.3.0-rc.3","0.3.0-rc.2","0.2.2-rc.5","0.1.2-rc.1"]' || '["latest","next","alpha","0.3.0-rc.3","0.3.0-rc.2","0.2.2-rc.5","0.1.2-rc.1"]') }}
     name: dsh@${{ matrix.dsh }}
     steps:
       - uses: actions/checkout@v5
@@ -43,4 +43,4 @@ jobs:
         run: >-
           node scripts/check-dsh-compat.mjs ${{ matrix.dsh }} --strict
           ${{ matrix.dsh == '0.1.2-rc.1' && '--before=2026-12-07T15:28:23Z' || '' }}
-          ${{ matrix.dsh == 'latest' && '--check-updates' || '' }}
+          ${{ matrix.dsh == 'latest' && '--check-updates --browser' || '' }}

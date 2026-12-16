@@ -146,6 +146,48 @@ async function writeSummary(markdown) {
   await writeFile(path, markdown, { flag: 'a' }).catch(() => {})
 }
 
+/** Use the same authenticated loopback session as the API probe, never a personal browser profile. */
+async function checkBrowser(origin, session, version, pluginVersion) {
+  const { chromium } = await import('playwright-core')
+  const browser = await chromium.launch({ channel: 'chrome' })
+  const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1366, height: 900 } })
+  page.setDefaultTimeout(20_000)
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message.split('\n')[0].slice(0, 130)))
+  try {
+    if (session.cookie) {
+      await page.context().addCookies(session.cookie.split('; ').map((cookie) => {
+        const at = cookie.indexOf('=')
+        return { name: cookie.slice(0, at), value: cookie.slice(at + 1), url: origin }
+      }))
+    }
+    let requests = 0
+    page.on('request', (req) => {
+      if (req.url() === origin + '/api/novel-craft/updates') requests++
+    })
+    await page.goto(origin, { waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: /抽卡工作台|Gacha workbench/i }).first().click()
+    const trigger = page.locator('.nc-update-button')
+    await trigger.waitFor()
+    record('打开工作台不会检查更新', requests === 0)
+    await trigger.click()
+    const dialog = page.locator('dialog.nc-updates[open]')
+    await dialog.getByText(pluginVersion, { exact: false }).first().waitFor()
+    const result = await dialog.innerText()
+    record('点击更新后显示宿主和插件版本', requests === 1 && result.includes(version) && result.includes(pluginVersion))
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    record('Esc 只关闭更新面板', await trigger.isVisible())
+  } catch (error) {
+    const labels = await page.getByRole('button').allInnerTexts().catch(() => [])
+    const safe = (value) => !/token|cookie|secret|password|api.?key|https?:/i.test(value)
+    console.log('Web UI', labels.filter(safe).slice(0, 20).map((label) => label.slice(0, 45)), errors.filter(safe).slice(-4))
+    throw new Error('浏览器检查失败 ' + error.message.split('\n')[0])
+  } finally {
+    await browser.close()
+  }
+}
+
 async function main() {
   const work = await mkdtemp(join(tmpdir(), 'dsh-compat-'))
   const home = join(work, 'home')
@@ -314,6 +356,7 @@ async function main() {
         status.hostVersion === version && status.platform === 'web' && status.pluginVersion === pkg.version &&
           (!pkg.dshWebTested.includes(version) || status.compatibility.status === 'tested'),
         JSON.stringify(status))
+      if (args.includes('--browser')) await checkBrowser(origin, session, version, pkg.version)
       if (args.includes('--check-updates')) {
         const live = await (await updates('check')).json()
         record('查询公开发行信息', !!live.plugin?.version && !!live.dsh?.version,
