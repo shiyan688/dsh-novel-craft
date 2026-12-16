@@ -108,7 +108,6 @@ test('concurrent checks share requests and a retry can query again', async () =>
   let requests = 0
   const handler = createUpdateCheck(ctx, async () => {
     requests++
-    await new Promise((resolve) => setTimeout(resolve, 40))
     return Response.json(null)
   })
   await Promise.all([handler(check), handler(check)])

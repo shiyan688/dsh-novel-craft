@@ -13,12 +13,13 @@ dsh-novel-craft 是 DeepSeek Harness 生态内的「偏好校准」型写作插�
 - 作者：shiyan688
 - 许可：MIT
 - 语言：JavaScript
-- 版本：0.2.2
+- 源码版本：0.3.2
 - 开源时间：2026-09-16
-- 运行平台：DeepSeek Harness（dsh），需要 Node 22
+- 运行平台：DeepSeek Harness，Web CLI 0.3.0-rc.3 需要 Node.js `^24.22.3 || >=26.13.1`。Desktop 自带运行时。
+- 工作台右上角可手动检查插件与 DSH 更新，按运行中的 DSH 版本核对兼容性，分开显示 Web 实测和版本范围，不自动安装。
 - 安装：`dsh plugin --profile web add dsh-novel-craft`（装完需重启一次 dsh）
 - npm 包名：dsh-novel-craft
-- 测试规模：775 条断言 / 7 个测试文件
+- 测试规模：8 个测试文件
 - 宿主 HTTP 路由：23 条（仅监听 127.0.0.1）
 - 代码模块：lib/core 下 10 个模块
 

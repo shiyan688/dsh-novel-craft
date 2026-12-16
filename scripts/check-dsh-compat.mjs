@@ -2,10 +2,10 @@
  * dsh 版本兼容性冒烟测试。
  *
  * 做什么：在临时目录里装一份**指定版本**的 dsh（默认 `next`），把本插件按 profile 的
- * 方式挂上去，用独立的 DSH_HOME 起一个 web 服务，然后断言三件事：
- *   1. 宿主半区加载成功、自带路由可用（`/novel-craft/api/state` 返回 200 与完整字段）；
+ * 方式挂上去，用独立的 DSH_HOME 起一个 Web 服务，检查以下行为。
+ *   1. 宿主半区加载成功、自带路由可用（`/api/novel-craft/state` 或旧版入口返回完整字段）；
  *   2. 客户端半区被名册收录（启动清单里出现 `dsh-novel-craft` 行）；
- *   3. 该半区能按要求下发（取清单给的那个 URL，内容包含插件标记）。
+ *   3. 客户端可下发，更新检查能识别实际运行版本，宿主可以组装模拟模型输出。
  *
  * 为什么要单独装一份：dsh 是一组各自独立发版的包，直接拿本机 profile 测等于自欺欺人。
  * 全程隔离（临时 DSH_HOME + 随机端口 + 独立 node_modules），跑完就删。
@@ -16,12 +16,11 @@
  * 用法：
  *   node scripts/check-dsh-compat.mjs            # 测 npm 的 next
  *   node scripts/check-dsh-compat.mjs latest     # 测 npm 的 latest
- *   node scripts/check-dsh-compat.mjs 0.1.6-alpha.1
+ *   node scripts/check-dsh-compat.mjs latest --strict --browser --check-updates
+ *   node scripts/check-dsh-compat.mjs 0.1.2-rc.1 --strict --before=2026-12-07T15:28:23Z
  *   node scripts/check-dsh-compat.mjs alpha --keep   # 保留现场排查
  *
- * 退出码：0 = 全通过，或"该版本在 npm 上已无法安装"（上游制品问题，按跳过处理并警告）；
- *         1 = 插件在该版本上真的失败了（CI 里据此报警）。
- * 想连"装不上"也判定失败，加 --strict。
+ * CI 用 --strict，安装或启动失败也返回 1。默认模式下安装失败会显式标为跳过。
  */
 import { execFileSync, spawn } from 'node:child_process'
 import { createServer } from 'node:net'
@@ -229,10 +228,10 @@ async function main() {
       // 老版本（0.1.0-rc.x / 0.1.1-rc.x 等）现在从 npm 全新安装会卡死/失败，
       // 这是上游制品的问题，不代表插件不兼容——按"跳过"处理，但要把话说清楚。
       const tail = (installed.err || installed.out).split('\n').filter(Boolean).slice(-2).join(' ')
-      console.log(`  ⚠️  跳过 dsh@${spec}：这个版本在 npm 上已无法全新安装（上游制品问题）`)
+      console.log(`  ⚠️  跳过 dsh@${spec}：宿主安装失败或 CLI 文件缺失`)
       if (tail !== '') console.log(`      ${tail}`)
-      await writeSummary(`## dsh@${spec} — 跳过\n\n该版本在 npm 上无法全新安装（安装退出码 ${installed.code}），属上游制品问题，未被判定为兼容性失败。\n`)
-      console.log(`\ndsh@${spec} 兼容性：跳过 ⚠️（版本装不上，非插件问题）`)
+      await writeSummary(`## dsh@${spec} — 跳过\n\n本次安装未完成（退出码 ${installed.code}），无法判定兼容性。\n`)
+      console.log(`\ndsh@${spec} 兼容性：跳过 ⚠️（未完成宿主安装）`)
       process.exitCode = strict || process.env.DSH_BIN !== undefined ? 1 : 0
       return
     }
