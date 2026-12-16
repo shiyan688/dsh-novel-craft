@@ -302,6 +302,22 @@ async function main() {
       const guest = await fetch(new URL(prefix + 'state', origin))
       record('共享 API 拒绝未登录访问', guest.status === 401, `HTTP ${guest.status}`)
     }
+    if (probe.ready) {
+      const updates = (action) => request(prefix + 'updates', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action }),
+      })
+      const status = await (await updates('status')).json()
+      const pkg = JSON.parse(await readFile(join(pluginCopy, 'package.json'), 'utf8'))
+      record('更新面板识别实际宿主和插件版本',
+        status.hostVersion === version && status.platform === 'web' && status.pluginVersion === pkg.version &&
+          (!pkg.dshWebTested.includes(version) || status.compatibility.status === 'tested'),
+        JSON.stringify(status))
+      if (args.includes('--check-updates')) {
+        const live = await (await updates('check')).json()
+        record('查询公开发行信息', !!live.plugin?.version && !!live.dsh?.version,
+          JSON.stringify({ plugin: live.plugin, dsh: live.dsh, partial: live.partial }))
+      }
+    }
     if (probe.ready && prefix === shared) {
       const drafts = join(work, 'drafts')
       await mkdir(drafts)
@@ -355,9 +371,9 @@ async function main() {
     await new Promise((r) => setTimeout(r, 800))
     if (checks.some((c) => !c.ok) && pluginLog) {
       const errors = pluginLog.split('\n').filter((line) =>
-        /error|warn|failed|exception|cannot|missing|not found|incompatibl|^\s+at /.test(line.toLowerCase()) &&
+        line.trim() &&
         !/token|cookie|authorization|password|secret|api.?key/i.test(line))
-      console.log('DSH 诊断', errors.slice(-18).map((line) => line.slice(0, 350)).join('\n'))
+      console.log('DSH 诊断', errors.slice(-60).map((line) => line.slice(0, 350)).join('\n'))
     }
     if (KEEP) await writeFile(logPath, pluginLog)
     if (KEEP) console.log(`\n现场保留在 ${work}（--keep）`)

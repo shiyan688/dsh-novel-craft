@@ -76,5 +76,9 @@
   },
   "dependencies": {
     "semver": "^7.8.5"
-  }
+  },
+  "dshWebTested": [
+    "0.2.2-rc.5",
+    "0.3.0-rc.3"
+  ]
 }
