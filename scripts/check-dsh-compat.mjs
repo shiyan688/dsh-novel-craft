@@ -10,7 +10,7 @@
  * 为什么要单独装一份：dsh 是一组各自独立发版的包，直接拿本机 profile 测等于自欺欺人。
  * 全程隔离（临时 DSH_HOME + 随机端口 + 独立 node_modules），跑完就删。
  *
- * Node 版本：dsh 0.2.2-rc.1 要求 >=24.9.0；旧版可用 Node 22。
+ * Node 版本：dsh 0.3.0-rc.3 要求 ^24.22.3 || >=26.13.1。
  * 可用 DSH_NODE 指定解释器。DSH_BIN 可指定已安装的同版本 CLI，复用制品排查。
  *
  * 用法：
@@ -149,7 +149,8 @@ async function main() {
   const work = await mkdtemp(join(tmpdir(), 'dsh-compat-'))
   const home = join(work, 'home')
   const install = join(work, 'dsh')
-  const pluginCopy = join(work, 'plugin')
+  const staging = join(work, 'staging')
+  const pluginCopy = join(staging, 'node_modules/dsh-novel-craft')
   const logPath = join(work, 'boot.log')
   await mkdir(home, { recursive: true })
   await mkdir(install, { recursive: true })
@@ -226,10 +227,18 @@ async function main() {
     record('profile 自动初始化', existsSync(join(profileDir, 'package.json')), profileDir)
 
     // ── 3. 把插件按 profile 的方式挂上去（等价于 dsh plugin add，但不依赖 pnpm）──
-    await cp(REPO_ROOT, pluginCopy, {
-      recursive: true,
-      filter: (src) => !/[\\/](node_modules|\.git|docs)([\\/]|$)/.test(src) && !src.endsWith('.npm-cache'),
-    })
+    // 安装实际分发包，保留插件自己的运行依赖，由宿主提供 peer。
+    const packed = JSON.parse(execFileSync('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', work], {
+      cwd: REPO_ROOT, encoding: 'utf8',
+    }))[0]
+    await mkdir(staging)
+    await writeFile(join(staging, 'package.json'), '{"private":true}')
+    const added = await run('npm', [
+      'install', join(work, packed.filename), '--legacy-peer-deps', '--install-strategy=nested',
+      '--ignore-scripts', '--no-audit', '--no-fund',
+    ], { cwd: staging, timeoutMs: 120_000 })
+    if (added.code !== 0) throw new Error('插件安装失败 ' + added.err.slice(-400))
+    record('插件打包安装', existsSync(join(pluginCopy, 'lib/index.js')), packed.filename)
     await mkdir(join(pluginCopy, 'node_modules'), { recursive: true })
     await cp(namespace, join(pluginCopy, 'node_modules/@deepseek-ai'), { recursive: true, dereference: false })
     const profilePkgPath = join(profileDir, 'package.json')
@@ -344,6 +353,12 @@ async function main() {
   } finally {
     if (child !== null) child.kill('SIGTERM')
     await new Promise((r) => setTimeout(r, 800))
+    if (checks.some((c) => !c.ok) && pluginLog) {
+      const errors = pluginLog.split('\n').filter((line) =>
+        /error|warn|failed|exception|cannot|missing|not found|incompatibl|^\s+at /.test(line.toLowerCase()) &&
+        !/token|cookie|authorization|password|secret|api.?key/i.test(line))
+      console.log('DSH 诊断', errors.slice(-18).map((line) => line.slice(0, 350)).join('\n'))
+    }
     if (KEEP) await writeFile(logPath, pluginLog)
     if (KEEP) console.log(`\n现场保留在 ${work}（--keep）`)
     else await rm(work, { recursive: true, force: true }).catch(() => {})
