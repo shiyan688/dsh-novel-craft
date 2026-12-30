@@ -72,7 +72,7 @@ function makeCtx(config, extras = {}) {
     get: (name) => {
       if (name === 'webServer') return webServer
       if (name === 'workspaceRegistry') {
-        return { list: () => [{ path: WORKSPACE }] }
+        return extras.workspaceRegistry ?? { list: () => [{ path: WORKSPACE }] }
       }
       if (name === 'llm') return extras.llm
       if (name === 'agentDefaultModel') return extras.agentDefaultModel
@@ -167,6 +167,70 @@ head('推荐目录 discover（扫作品目录）')
     ok('二次请求命中缓存', cached.body.cached === true && cached.body.dirs.length === body.dirs.length)
   } finally {
     await app.close()
+    await rm(fixture, { recursive: true, force: true })
+  }
+}
+
+// 0.4 的 Registry 记录只有 defaultEnvironmentId；作品主目录通过 environments 获取。
+// 独立于 cwd 的两本书，避免旧版的 cwd 兜底掩盖自动发现回归。
+head('推荐目录 discover（新旧 workspace registry）')
+{
+  const fixture = await mkdtemp(join(tmpdir(), 'nv-discover-'))
+  const bookA = join(fixture, 'book-a')
+  const bookB = join(fixture, 'book-b')
+  const extra = join(fixture, 'extra-resource')
+  const selected = join(fixture, 'selected-book', '候选稿')
+  const selectedRoot = join(fixture, 'selected-book')
+  for (const dir of [bookA, bookB, extra, selected]) {
+    await mkdir(dir, { recursive: true })
+    await writeFile(join(dir, '第1章-A.txt'), '测试稿')
+  }
+  const run = async (registry, candidateDir = '') => {
+    const app = await serve({ candidateDir, enabled: true }, { workspaceRegistry: registry })
+    try {
+      return await getJson(app.base + 'discover')
+    } finally {
+      await app.close()
+    }
+  }
+  const legacy = { list: () => [{ path: bookA }, { path: bookB }] }
+  const modern = {
+    list: () => [
+      { defaultEnvironmentId: 'stale' },
+      { defaultEnvironmentId: 'env-a' },
+      { defaultEnvironmentId: 'duplicate-a' },
+      { defaultEnvironmentId: 'missing-dir' },
+      { defaultEnvironmentId: 'env-b' },
+    ],
+    environments: {
+      get: () => ({ resources: [{ kind: 'dir', path: bookA }, { kind: 'dir', path: extra }] }),
+      mainDirectory(id) {
+        if (id === 'stale') throw new Error('environment no longer registered')
+        return {
+          'env-a': bookA, 'duplicate-a': bookA, 'env-b': bookB,
+          'missing-dir': join(fixture, 'missing'),
+        }[id]
+      },
+    },
+  }
+  try {
+    for (const [version, registry] of [['0.3', legacy], ['0.4', modern]]) {
+      const { status, body } = await run(registry)
+      const paths = (body.dirs ?? []).map((d) => d.path)
+      ok(version + '：两本作品主目录均可发现', status === 200 &&
+        body.roots?.includes(bookA) && body.roots?.includes(bookB) &&
+        paths.includes(bookA) && paths.includes(bookB), JSON.stringify(body.roots))
+      ok(version + '：不扫额外资源，去重且保留 cwd 兜底', !paths.includes(extra) &&
+        JSON.stringify(body.roots) === JSON.stringify([bookA, bookB, WORKSPACE]), JSON.stringify(body.roots))
+    }
+    const { body } = await run(modern, selected)
+    ok('显式候选目录邻居仍优先，最多三个扫描根',
+      JSON.stringify(body.roots) === JSON.stringify([selectedRoot, bookA, bookB]) &&
+        body.dirs?.some((d) => d.path === selected), JSON.stringify(body.roots))
+    const unavailable = await run({ list: () => [{ defaultEnvironmentId: 'unknown' }] })
+    ok('没有环境服务的宿主仍退回 cwd',
+      JSON.stringify(unavailable.body.roots) === JSON.stringify([WORKSPACE]))
+  } finally {
     await rm(fixture, { recursive: true, force: true })
   }
 }
